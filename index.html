@@ -13,7 +13,7 @@
   header { background:var(--red); color:#fff; padding:12px 16px; font-weight:700; font-size:18px; position:sticky; top:0; z-index:5; }
   main { max-width:720px; margin:0 auto; padding:12px; }
   nav { position:fixed; bottom:0; left:0; right:0; display:flex; background:#fff; border-top:1px solid #ddd; z-index:5; padding-bottom:env(safe-area-inset-bottom); }
-  .tab { flex:1; border:0; background:none; padding:10px 0; font-size:13px; color:var(--mute); }
+  .tab { flex:1; border:0; background:none; padding:8px 0; font-size:11px; color:var(--mute); }
   .tab.on { color:var(--red); font-weight:700; }
   .tab span { display:block; font-size:20px; }
   .box { background:var(--card); border-radius:12px; padding:14px; margin-bottom:12px; box-shadow:0 1px 3px rgba(0,0,0,.08); }
@@ -59,23 +59,44 @@
   .err.due { background:#fff4e6; }
   #toast { position:fixed; bottom:80px; left:50%; transform:translateX(-50%); background:#333; color:#fff; padding:10px 14px; border-radius:8px; opacity:0; transition:.3s; pointer-events:none; max-width:90%; text-align:center; z-index:9; }
   #toast.on { opacity:.95; }
+  #gate { position:fixed; inset:0; background:var(--bg); z-index:20; padding:40px 16px; overflow:auto; }
+  #gate .box { max-width:420px; margin:0 auto; } #gate h2 { text-align:center; color:var(--red); }
+  #gate input { width:100%; font-size:16px; padding:10px; border:1px solid #ccc; border-radius:8px; margin:4px 0; }
   label { font-size:14px; color:var(--mute); }
 </style>
 </head>
 <body>
-<header>学汉语 · Học HSK <small style="font-weight:400;font-size:12px">bản thử 2</small></header>
+<header>学汉语 · Học HSK <small style="font-weight:400;font-size:12px">bản thử 3</small><span id="hdrUser" style="float:right;font-size:14px;font-weight:400"></span></header>
+<div id="gate" hidden></div>
 <main>
-  <section id="on">
+  <section id="hoc">
     <div class="box">
-      <label>Bài học</label><select id="lessonSel"></select>
-      <div class="row" style="gap:8px">
-        <div style="flex:2"><label>Kiểu thẻ</label><select id="modeSel"><option value="doc">Đọc – hiểu</option><option value="nghe">Nghe – viết</option><option value="noi">Nhìn nghĩa – nói</option></select></div>
-        <div style="flex:1"><label>Từ mới tối đa</label><select id="newMax"><option>10</option><option selected>20</option><option>30</option></select></div>
-      </div>
-      <div class="hint" id="deckInfo"></div>
-      <button class="btn pri" id="startBtn">Bắt đầu ôn</button>
+      <label>Bài học</label><select id="learnLesson"></select>
+      <div class="hint" id="learnInfo"></div>
+      <button class="btn pri" id="learnBtn">Học từ mới</button>
     </div>
-    <div class="box" id="card"><div class="hint">Chọn bài rồi bấm “Bắt đầu ôn”.</div></div>
+    <div class="box" id="learnCard"><div class="hint">Mỗi từ mới: xem – nghe – đọc theo, rồi làm bài kiểm tra nhanh.</div></div>
+  </section>
+
+  <section id="on" hidden>
+    <div class="box">
+      <label>Ôn các từ đã học của bài</label><select id="reviewLesson"></select>
+      <label>Kiểu thẻ</label><select id="reviewMode"><option value="doc">Đọc – hiểu (chọn nghĩa)</option><option value="nghe">Nghe – chọn chữ</option><option value="noi">Nhìn nghĩa – nói</option><option value="tron">Trộn 3 kiểu</option></select>
+      <div class="hint" id="reviewInfo"></div>
+      <button class="btn pri" id="reviewBtn">Bắt đầu ôn</button>
+    </div>
+    <div class="box" id="reviewCard"><div class="hint">Chọn bài rồi bấm “Bắt đầu ôn”.</div></div>
+  </section>
+
+  <section id="th" hidden>
+    <div class="box">
+      <b>Ôn tổng hợp – 30 từ ngẫu nhiên</b>
+      <div class="hint" id="testInfo"></div>
+      <label>Kiểu thẻ</label><select id="testMode"><option value="tron">Trộn 3 kiểu</option><option value="doc">Đọc – hiểu</option><option value="nghe">Nghe – chọn chữ</option><option value="noi">Nhìn nghĩa – nói</option></select>
+      <button class="btn pri" id="testBtn">Bắt đầu kiểm tra</button>
+    </div>
+    <div class="box" id="testCard" style="min-height:40px"></div>
+    <div class="box"><b>Lịch sử kiểm tra</b><div id="testHist"></div></div>
   </section>
 
   <section id="tra" hidden>
@@ -92,7 +113,9 @@
 
   <section id="cai" hidden>
     <div class="box">
-      <label>Người học</label><select id="userSel"></select>
+      <div>Tài khoản: <b id="who"></b> <button class="btn" id="logout">Đổi tài khoản</button></div>
+      <div class="hint" id="stat"></div>
+      <label>Số từ mới mỗi ngày</label><input type="number" id="perDay" min="1" max="100" style="width:100%;font-size:16px;padding:10px;border:1px solid #ccc;border-radius:8px">
       <button class="btn" id="voiceTest">🔊 Thử giọng đọc tiếng Trung</button>
       <div class="hint" id="voiceInfo"></div>
       <div class="hint" id="support"></div>
@@ -106,7 +129,9 @@
   </section>
 </main>
 <nav>
-  <button class="tab on" data-t="on"><span>🗂</span>Ôn thẻ</button>
+  <button class="tab" data-t="hoc"><span>📖</span>Học từ</button>
+  <button class="tab" data-t="on"><span>🗂</span>Ôn từ</button>
+  <button class="tab" data-t="th"><span>📝</span>Tổng hợp</button>
   <button class="tab" data-t="tra"><span>🔍</span>Tra từ</button>
   <button class="tab" data-t="loi"><span>📕</span>Sổ lỗi</button>
   <button class="tab" data-t="cai"><span>⚙️</span>Cài đặt</button>
