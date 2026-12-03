@@ -10,11 +10,61 @@
   let profiles = JSON.parse(localStorage.getItem('hsk_profiles') || '[]');
   if (!profiles.length && Object.keys(localStorage).some(k => /^hsk_.*_Đức$/.test(k))) { profiles = [{ name: 'Đức', pin: '' }]; localStorage.setItem('hsk_profiles', JSON.stringify(profiles)); }
   if (!profiles.length) { profiles = [{ name: 'Đức', pin: '' }]; localStorage.setItem('hsk_profiles', JSON.stringify(profiles)); }
-  let user = localStorage.getItem('hsk_session') || '';
-  if (!profiles.some(p => p.name === user)) user = '';
+  let user = localStorage.getItem('hsk_session') || '', uname = user, fbUser = null;
+  if (!user.startsWith('fb') && !profiles.some(p => p.name === user)) user = '';
   const key = k => `hsk_${k}_${user}`;
   const load = (k, d) => { try { return JSON.parse(localStorage.getItem(key(k))) || d; } catch (e) { return d; } };
-  const save = (k, v) => { try { localStorage.setItem(key(k), JSON.stringify(v)); } catch (e) {} };
+  const save = (k, v) => { try { localStorage.setItem(key(k), JSON.stringify(v)); stamp(k); queuePush(k); } catch (e) {} };
+
+  // ---------- ĐỒNG BỘ FIREBASE ----------
+  const FB_CFG = {
+    apiKey: "AIzaSyBi-yaPudgyZ9qexniXy8g6j4jL0D3nx3w",
+    authDomain: "hoc-tieng-trung-aedc6.firebaseapp.com",
+    projectId: "hoc-tieng-trung-aedc6",
+    storageBucket: "hoc-tieng-trung-aedc6.firebasestorage.app",
+    messagingSenderId: "948031017436",
+    appId: "1:948031017436:web:5b9d7e8deb5ac561817f19"
+  };
+  const SYNC = ['srs', 'err', 'tests', 'cfg', 'daily', 'learnLesson', 'reviewLesson'];
+  let auth = null, db = null;
+  try { if (window.firebase) { firebase.initializeApp(FB_CFG); auth = firebase.auth(); db = firebase.firestore(); } } catch (e) { console.error(e); }
+  const meta = () => { try { return JSON.parse(localStorage.getItem(key('meta'))) || {}; } catch (e) { return {}; } };
+  function stamp(k, t) { if (!fbUser || !SYNC.includes(k)) return; const m = meta(); m[k] = t || Date.now(); localStorage.setItem(key('meta'), JSON.stringify(m)); }
+  const ref = k => db.collection('users').doc(fbUser.uid).collection('data').doc(k);
+  const pushT = {};
+  function queuePush(k) {
+    if (!fbUser || !SYNC.includes(k)) return;
+    clearTimeout(pushT[k]); setSyncState('…');
+    pushT[k] = setTimeout(() => ref(k).set({ v: localStorage.getItem(key(k)), t: meta()[k] || Date.now() })
+      .then(() => setSyncState('✔')).catch(e => { setSyncState('✖'); console.error(e); }), 1200);
+  }
+  function setSyncState(c) { const el = $('#syncState'); if (el) el.textContent = c === '✔' ? '☁ đã đồng bộ' : c === '…' ? '☁ đang lưu…' : '☁ lỗi đồng bộ'; }
+  const ts = x => x ? (x.u || x.last || 0) : -1;
+  // gộp dữ liệu máy này (a) với dữ liệu trên mây (b)
+  function merge(k, a, b, ta, tb) {
+    if (k === 'srs' || k === 'err') { const o = Object.assign({}, a || {}); Object.entries(b || {}).forEach(([h, v]) => { if (ts(v) > ts(o[h])) o[h] = v; }); return o; }
+    if (k === 'tests') { const m = new Map(); (a || []).concat(b || []).forEach(t => m.set(t.d, t)); return [...m.values()].sort((x, y) => x.d - y.d); }
+    return (tb || 0) > (ta || 0) ? b : a;
+  }
+  function applyRemote(k, raw, t) {
+    const local = localStorage.getItem(key(k)), m = meta();
+    let a = null, b = null; try { a = JSON.parse(local); } catch (e) {} try { b = JSON.parse(raw); } catch (e) {}
+    if (b == null) return a != null; // trên mây chưa có: cần đẩy lên
+    const r = merge(k, a, b, m[k], t), js = JSON.stringify(r);
+    if (js !== local) { localStorage.setItem(key(k), js); m[k] = Math.max(m[k] || 0, t || 0); localStorage.setItem(key('meta'), JSON.stringify(m)); }
+    return js !== raw;
+  }
+  async function pullAll() {
+    setSyncState('…');
+    const snaps = await Promise.all(SYNC.map(k => ref(k).get().catch(() => null)));
+    SYNC.forEach((k, i) => { const d = snaps[i] && snaps[i].exists ? snaps[i].data() : null; if (applyRemote(k, d ? d.v : null, d ? d.t : 0) && localStorage.getItem(key(k)) != null) queuePush(k); });
+    setSyncState('✔');
+    db.collection('users').doc(fbUser.uid).collection('data').onSnapshot(sn => {
+      let changed = false;
+      sn.docChanges().forEach(ch => { if (ch.doc.metadata.hasPendingWrites) return; const d = ch.doc.data(); if (applyRemote(ch.doc.id, d.v, d.t)) queuePush(ch.doc.id); changed = true; });
+      if (changed && started) { const t = document.querySelector('.tab.on'); if (t && !document.querySelector('.opt:not([disabled])')) refreshInfo(t.dataset.t); }
+    });
+  }
   const cfg = () => Object.assign({ perDay: 10 }, load('cfg', {}));
 
   // ---------- DỮ LIỆU ----------
@@ -61,6 +111,9 @@
   function show(tab) {
     document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.t === tab));
     document.querySelectorAll('section').forEach(s => s.hidden = s.id !== tab);
+    refreshInfo(tab);
+  }
+  function refreshInfo(tab) {
     if (tab === 'loi') renderErrors();
     if (tab === 'hoc') learnInfo();
     if (tab === 'on') reviewInfo();
@@ -86,7 +139,7 @@
       s.ef = Math.max(1.3, s.ef + (0.1 - (5 - q) * (0.08 + (5 - q) * 0.02)));
       s.due = today() + s.iv * DAY;
     }
-    S[h] = s; save('srs', S);
+    s.u = Date.now(); S[h] = s; save('srs', S);
   }
 
   // ---------- CÂU HỎI 4 ĐÁP ÁN (dùng chung) ----------
@@ -357,16 +410,16 @@
   const STEPS = [1, 3, 7];
   function logError(w, type, detail) {
     const E = load('err', {}); const k = w.h + '|' + type;
-    E[k] = { h: w.h, type, detail, stage: 0, next: today() + DAY, count: ((E[k] || {}).count || 0) + 1, last: Date.now() };
+    E[k] = { h: w.h, type, detail, stage: 0, next: today() + DAY, count: ((E[k] || {}).count || 0) + 1, last: Date.now(), u: Date.now() };
     save('err', E);
   }
   function passError(w, type) {
-    const E = load('err', {}), k = w.h + '|' + type, e = E[k]; if (!e || e.next > Date.now()) return;
-    e.stage++; if (e.stage >= STEPS.length) delete E[k]; else e.next = today() + STEPS[e.stage] * DAY;
+    const E = load('err', {}), k = w.h + '|' + type, e = E[k]; if (!e || e.done || e.next > Date.now()) return;
+    e.stage++; e.u = Date.now(); if (e.stage >= STEPS.length) e.done = true; else e.next = today() + STEPS[e.stage] * DAY;
     save('err', E);
   }
   function renderErrors() {
-    const E = Object.values(load('err', {})).sort((a, b) => a.next - b.next);
+    const E = Object.values(load('err', {})).filter(e => !e.done).sort((a, b) => a.next - b.next);
     const box = $('#errList');
     if (!E.length) { box.innerHTML = '<div class="hint">Chưa có lỗi nào được ghi. Lỗi phát âm sẽ tự vào đây.</div>'; return; }
     box.innerHTML = E.map((e, i) => `<div class="err ${e.next <= Date.now() ? 'due' : ''}" data-i="${i}"><b>${esc(e.h)}</b> <span>${e.type === 'thanh' ? 'Thanh điệu' : 'Phụ âm/vần'}</span> <small>${esc(e.detail)} · sai ${e.count} lần · ôn ${e.next <= Date.now() ? 'HÔM NAY' : new Date(e.next).toLocaleDateString('vi-VN')}</small></div>`).join('');
@@ -393,12 +446,12 @@
 
   // ---------- CÀI ĐẶT ----------
   function settingsInfo() {
-    $('#who').textContent = user;
+    $('#who').textContent = uname + (fbUser ? ' (đồng bộ ☁)' : ' (chỉ trên máy này)'); importInfo();
     $('#perDay').value = cfg().perDay;
     const S = srs(); $('#stat').innerHTML = `Đã học <b>${Object.keys(S).length}</b> từ · Số bài kiểm tra tổng hợp: <b>${load('tests', []).length}</b>`;
   }
   $('#perDay').onchange = () => { const c = cfg(); c.perDay = Math.max(1, Math.min(100, +$('#perDay').value || 10)); save('cfg', c); toast(`Mỗi ngày học ${c.perDay} từ mới`); };
-  $('#logout').onclick = () => { localStorage.removeItem('hsk_session'); location.reload(); };
+  $('#logout').onclick = async () => { localStorage.removeItem('hsk_session'); if (fbUser) await auth.signOut(); location.reload(); };
   $('#voiceTest').onclick = () => {
     pickVoice();
     const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua), android = /Android/.test(ua);
@@ -418,14 +471,47 @@
     try { const d = JSON.parse(await e.target.files[0].text()); Object.entries(d.items).forEach(([k, v]) => localStorage.setItem(k + '_' + user, v)); toast('Đã khôi phục dữ liệu cho ' + user); show('cai'); } catch (er) { toast('File không hợp lệ'); }
   };
 
+  // ---------- CHUYỂN DỮ LIỆU CŨ (tài khoản trên máy) VÀO TÀI KHOẢN ĐỒNG BỘ ----------
+  function importInfo() {
+    const box = $('#importOld'); if (!box) return;
+    const olds = profiles.filter(p => localStorage.getItem(`hsk_srs_${p.name}`));
+    if (!fbUser || !olds.length) { box.innerHTML = ''; return; }
+    box.innerHTML = `<b>Chuyển dữ liệu cũ trên máy này</b><div class="hint">Gộp tiến độ của tài khoản cũ (chỉ lưu trên máy) vào tài khoản đồng bộ đang đăng nhập.</div>
+      <select id="oldSel">${olds.map(p => `<option>${esc(p.name)}</option>`).join('')}</select><button class="btn" id="oldGo">⤴ Gộp vào tài khoản này</button>`;
+    $('#oldGo').onclick = () => {
+      const name = $('#oldSel').value; if (!confirm(`Gộp dữ liệu của "${name}" vào tài khoản ${uname}?`)) return;
+      SYNC.forEach(k => { const raw = localStorage.getItem(`hsk_${k}_${name}`); if (raw == null) return; applyRemote(k, raw, 1); queuePush(k); });
+      toast('Đã gộp dữ liệu – đang đồng bộ lên mây'); show('cai');
+    };
+  }
+
   // ---------- ĐĂNG NHẬP ----------
+  const FB_ERR = { 'auth/invalid-credential': 'Sai email hoặc mật khẩu', 'auth/wrong-password': 'Sai mật khẩu', 'auth/user-not-found': 'Chưa có tài khoản với email này – bấm “Tạo tài khoản”', 'auth/email-already-in-use': 'Email này đã có tài khoản – bấm “Đăng nhập”', 'auth/weak-password': 'Mật khẩu cần ít nhất 6 ký tự', 'auth/invalid-email': 'Email không hợp lệ', 'auth/unauthorized-domain': 'Trang web chưa được cho phép trong Firebase (Authentication → Cài đặt → Miền được ủy quyền)', 'auth/popup-blocked': 'Trình duyệt chặn cửa sổ đăng nhập', 'auth/operation-not-allowed': 'Chưa bật phương thức đăng nhập này trong Firebase', 'auth/api-key-not-valid.-please-pass-a-valid-api-key.': 'Mã apiKey sai – báo lại cho Claude' };
+  const fbMsg = e => FB_ERR[e.code] || (e.code + ': ' + e.message);
   function loginScreen() {
     const g = $('#gate'); g.hidden = false;
-    g.innerHTML = `<div class="box"><h2>学汉语 · Học HSK</h2><div class="hint">Chọn tài khoản của bạn</div>
-      ${profiles.map((p, i) => `<button class="btn pri acc" data-i="${i}">👤 ${esc(p.name)}${p.pin ? ' 🔒' : ''}</button>`).join('')}
-      <div class="ph">Tạo tài khoản mới</div>
+    g.innerHTML = `<div class="box"><h2>学汉语 · Học HSK</h2>
+      ${auth ? `<div class="hint">Đăng nhập để tiến độ tự đồng bộ giữa điện thoại và máy tính</div>
+      <button class="btn pri" id="gLogin">Đăng nhập bằng Google</button>
+      <div class="ph">Hoặc dùng email</div>
+      <input id="em" type="email" placeholder="Email" autocomplete="username"><input id="pw" type="password" placeholder="Mật khẩu (ít nhất 6 ký tự)" autocomplete="current-password">
+      <div class="row"><button class="btn" id="eLogin">Đăng nhập</button><button class="btn" id="eSignup">Tạo tài khoản</button><button class="btn" id="eReset">Quên mật khẩu</button></div>`
+      : '<div class="bad">Không tải được dịch vụ đồng bộ (kiểm tra Internet).</div>'}
+      <div class="ph">Dùng không đồng bộ (chỉ trên máy này)</div>
+      ${profiles.map((p, i) => `<button class="btn acc" data-i="${i}">👤 ${esc(p.name)}${p.pin ? ' 🔒' : ''}</button>`).join('')}
+      <details><summary class="hint">Tạo tài khoản chỉ trên máy</summary>
       <input id="nName" placeholder="Tên (ví dụ: Lan)" maxlength="20"><input id="nPin" placeholder="Mã PIN 4 số (có thể bỏ trống)" inputmode="numeric" maxlength="4">
-      <button class="btn" id="nCreate">➕ Tạo tài khoản</button></div>`;
+      <button class="btn" id="nCreate">➕ Tạo</button></details></div>`;
+    if (auth) {
+      $('#gLogin').onclick = async () => {
+        const pv = new firebase.auth.GoogleAuthProvider(); pv.setCustomParameters({ prompt: 'select_account' });
+        try { await auth.signInWithPopup(pv); } catch (e) { if (e.code === 'auth/popup-blocked' || e.code === 'auth/operation-not-supported-in-this-environment') auth.signInWithRedirect(pv); else toast(fbMsg(e)); }
+      };
+      const em = () => $('#em').value.trim(), pw = () => $('#pw').value;
+      $('#eLogin').onclick = () => auth.signInWithEmailAndPassword(em(), pw()).catch(e => toast(fbMsg(e)));
+      $('#eSignup').onclick = () => auth.createUserWithEmailAndPassword(em(), pw()).catch(e => toast(fbMsg(e)));
+      $('#eReset').onclick = () => em() ? auth.sendPasswordResetEmail(em()).then(() => toast('Đã gửi email đặt lại mật khẩu')).catch(e => toast(fbMsg(e))) : toast('Nhập email trước');
+    }
     g.querySelectorAll('.acc').forEach(b => b.onclick = () => {
       const p = profiles[+b.dataset.i];
       if (p.pin && prompt(`Nhập mã PIN của ${p.name}`) !== p.pin) return toast('Sai mã PIN');
@@ -440,8 +526,23 @@
       localStorage.setItem('hsk_session', name); location.reload();
     };
   }
-  if (!user) { loginScreen(); return; }
-  $('#gate').hidden = true; $('#hdrUser').textContent = '👤 ' + user + ' ▾'; $('#hdrUser').onclick = () => show('cai');
-  fillLessons(learnSel, 'learnLesson'); fillLessons(reviewSel, 'reviewLesson');
-  show('hoc');
+  let started = false;
+  function startApp() {
+    if (started) return; started = true;
+    $('#gate').hidden = true; $('#hdrUser').textContent = '👤 ' + uname + ' ▾'; $('#hdrUser').onclick = () => show('cai');
+    fillLessons(learnSel, 'learnLesson'); fillLessons(reviewSel, 'reviewLesson');
+    show('hoc');
+  }
+  if (user && !user.startsWith('fb')) { startApp(); }
+  else if (auth) {
+    $('#gate').hidden = false; $('#gate').innerHTML = '<div class="hint" style="margin-top:40vh">Đang kết nối…</div>';
+    auth.getRedirectResult().catch(e => toast(fbMsg(e)));
+    auth.onAuthStateChanged(async u => {
+      if (!u) { if (!started) loginScreen(); return; }
+      if (started) return;
+      fbUser = u; user = 'fb' + u.uid; uname = u.displayName || u.email; localStorage.setItem('hsk_session', user);
+      try { await pullAll(); } catch (e) { toast('Chưa đồng bộ được: ' + fbMsg(e)); }
+      startApp();
+    });
+  } else loginScreen();
 })();

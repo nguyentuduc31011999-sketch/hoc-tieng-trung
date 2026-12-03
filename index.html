@@ -66,7 +66,7 @@
 </style>
 </head>
 <body>
-<header>学汉语 · Học HSK <small style="font-weight:400;font-size:12px">bản thử 3</small><span id="hdrUser" style="float:right;font-size:14px;font-weight:400"></span></header>
+<header>学汉语 · Học HSK <small style="font-weight:400;font-size:12px">bản thử 4</small><span id="hdrUser" style="float:right;font-size:14px;font-weight:400"></span></header>
 <div id="gate" hidden></div>
 <main>
   <section id="hoc">
@@ -113,13 +113,14 @@
 
   <section id="cai" hidden>
     <div class="box">
-      <div>Tài khoản: <b id="who"></b> <button class="btn" id="logout">Đổi tài khoản</button></div>
+      <div>Tài khoản: <b id="who"></b> <span id="syncState" class="hint"></span> <button class="btn" id="logout">Đổi tài khoản</button></div>
       <div class="hint" id="stat"></div>
       <label>Số từ mới mỗi ngày</label><input type="number" id="perDay" min="1" max="100" style="width:100%;font-size:16px;padding:10px;border:1px solid #ccc;border-radius:8px">
       <button class="btn" id="voiceTest">🔊 Thử giọng đọc tiếng Trung</button>
       <div class="hint" id="voiceInfo"></div>
       <div class="hint" id="support"></div>
     </div>
+    <div class="box" id="importOld"></div>
     <div class="box">
       <b>Sao lưu</b>
       <div class="hint">Bản thử lưu dữ liệu trên từng máy. Bản chính sẽ tự đồng bộ.</div>
@@ -138,8 +139,11 @@
 </nav>
 <div id="toast"></div>
 <script src="https://cdn.jsdelivr.net/npm/hanzi-writer@3.5/dist/hanzi-writer.min.js"></script>
-<script src="data.js"></script>
-<script src="core.js"></script>
-<script src="app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="data.js?v=4"></script>
+<script src="core.js?v=4"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>
