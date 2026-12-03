@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#b03a2e">
+<title>Học HSK – bản thử</title>
+<style>
+  :root { --red:#b03a2e; --bg:#faf7f2; --card:#fff; --ink:#222; --mute:#777; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--ink); padding-bottom:70px; }
+  header { background:var(--red); color:#fff; padding:12px 16px; font-weight:700; font-size:18px; position:sticky; top:0; z-index:5; }
+  main { max-width:720px; margin:0 auto; padding:12px; }
+  nav { position:fixed; bottom:0; left:0; right:0; display:flex; background:#fff; border-top:1px solid #ddd; z-index:5; padding-bottom:env(safe-area-inset-bottom); }
+  .tab { flex:1; border:0; background:none; padding:10px 0; font-size:13px; color:var(--mute); }
+  .tab.on { color:var(--red); font-weight:700; }
+  .tab span { display:block; font-size:20px; }
+  .box { background:var(--card); border-radius:12px; padding:14px; margin-bottom:12px; box-shadow:0 1px 3px rgba(0,0,0,.08); }
+  select, input[type=search] { width:100%; font-size:16px; padding:10px; border:1px solid #ccc; border-radius:8px; margin:4px 0 8px; background:#fff; }
+  .btn { font-size:15px; padding:10px 12px; border:1px solid #ccc; border-radius:8px; background:#fff; margin:4px 4px 4px 0; cursor:pointer; }
+  .btn.pri { background:var(--red); color:#fff; border-color:var(--red); width:100%; margin-top:14px; }
+  .btn.live { background:#c0392b; color:#fff; animation:pulse 1s infinite; }
+  .btn:disabled { opacity:.5; }
+  @keyframes pulse { 50% { opacity:.6; } }
+  .mini { border:0; background:none; font-size:16px; cursor:pointer; }
+  .row { display:flex; flex-wrap:wrap; }
+  .big { font-size:64px; text-align:center; margin:10px 0 4px; font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif; }
+  .py { text-align:center; font-size:22px; color:var(--red); }
+  .hv { font-size:13px; background:#f3e5e3; color:#7b241c; padding:2px 6px; border-radius:6px; margin-left:6px; vertical-align:middle; }
+  .mean { text-align:center; font-size:19px; margin:6px 0 10px; }
+  .ex { background:#f7f3ec; border-radius:8px; padding:10px; margin:8px 0; }
+  .exh { font-size:20px; } .exp { color:var(--red); } .exm { color:var(--mute); }
+  .hint { color:var(--mute); font-size:14px; margin:6px 0; text-align:center; }
+  .left { color:var(--mute); font-size:13px; text-align:right; }
+  .grades { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-top:12px; }
+  .grades button { padding:12px 0; border:0; border-radius:8px; color:#fff; font-size:15px; }
+  .g1{background:#c0392b}.g3{background:#e67e22}.g4{background:#27ae60}.g5{background:#2980b9}
+  .done { text-align:center; font-size:22px; padding:30px; }
+  .ph { font-weight:700; margin-top:14px; border-top:1px dashed #ddd; padding-top:10px; }
+  canvas { width:100%; height:auto; background:#fcfcfc; border:1px solid #eee; border-radius:8px; display:none; margin-top:6px; }
+  table { width:100%; border-collapse:collapse; margin-top:6px; font-size:14px; }
+  th, td { border-bottom:1px solid #eee; padding:6px 4px; text-align:left; }
+  .score { font-size:40px; font-weight:700; text-align:center; } .score small { font-size:14px; color:var(--mute); margin-left:4px; }
+  .ok { color:#27ae60; } .mid { color:#e67e22; } .bad { color:#c0392b; }
+  .tip { font-size:14px; margin:4px 0; }
+  .strokes { display:flex; flex-wrap:wrap; gap:6px; justify-content:center; }
+  .hw { border:1px solid #eee; border-radius:6px; background:#fff; }
+  .hit, .err { padding:10px; border-bottom:1px solid #eee; cursor:pointer; }
+  .hit b, .err b { font-size:20px; } .hit small, .err small { color:var(--mute); display:block; }
+  .err.due { background:#fff4e6; }
+  #toast { position:fixed; bottom:80px; left:50%; transform:translateX(-50%); background:#333; color:#fff; padding:10px 14px; border-radius:8px; opacity:0; transition:.3s; pointer-events:none; max-width:90%; text-align:center; z-index:9; }
+  #toast.on { opacity:.95; }
+  label { font-size:14px; color:var(--mute); }
+</style>
+</head>
+<body>
+<header>学汉语 · Học HSK <small style="font-weight:400;font-size:12px">bản thử</small></header>
+<main>
+  <section id="on">
+    <div class="box">
+      <label>Bài học</label><select id="lessonSel"></select>
+      <div class="row" style="gap:8px">
+        <div style="flex:2"><label>Kiểu thẻ</label><select id="modeSel"><option value="doc">Đọc – hiểu</option><option value="nghe">Nghe – viết</option><option value="noi">Nhìn nghĩa – nói</option></select></div>
+        <div style="flex:1"><label>Từ mới tối đa</label><select id="newMax"><option>10</option><option selected>20</option><option>30</option></select></div>
+      </div>
+      <div class="hint" id="deckInfo"></div>
+      <button class="btn pri" id="startBtn">Bắt đầu ôn</button>
+    </div>
+    <div class="box" id="card"><div class="hint">Chọn bài rồi bấm “Bắt đầu ôn”.</div></div>
+  </section>
+
+  <section id="tra" hidden>
+    <div class="box">
+      <input type="search" id="q" placeholder="Gõ chữ Hán, pinyin (không dấu) hoặc nghĩa tiếng Việt…">
+      <div id="results"></div>
+    </div>
+    <div class="box" id="wordView" hidden></div>
+  </section>
+
+  <section id="loi" hidden>
+    <div class="box"><b>Sổ lỗi phát âm</b><div class="hint">Từ đọc sai sẽ quay lại sau 1 – 3 – 7 ngày. Đọc đúng 3 lần đúng hạn thì tự xoá.</div><div id="errList"></div></div>
+  </section>
+
+  <section id="cai" hidden>
+    <div class="box">
+      <label>Người học</label><select id="userSel"></select>
+      <button class="btn" id="voiceTest">🔊 Thử giọng đọc tiếng Trung</button>
+      <div class="hint" id="voiceInfo"></div>
+      <div class="hint" id="support"></div>
+    </div>
+    <div class="box">
+      <b>Sao lưu</b>
+      <div class="hint">Bản thử lưu dữ liệu trên từng máy. Bản chính sẽ tự đồng bộ.</div>
+      <button class="btn" id="exportBtn">⬇ Tải file sao lưu</button>
+      <label class="btn">⬆ Khôi phục<input type="file" id="importFile" accept=".json" hidden></label>
+    </div>
+  </section>
+</main>
+<nav>
+  <button class="tab on" data-t="on"><span>🗂</span>Ôn thẻ</button>
+  <button class="tab" data-t="tra"><span>🔍</span>Tra từ</button>
+  <button class="tab" data-t="loi"><span>📕</span>Sổ lỗi</button>
+  <button class="tab" data-t="cai"><span>⚙️</span>Cài đặt</button>
+</nav>
+<div id="toast"></div>
+<script src="https://cdn.jsdelivr.net/npm/hanzi-writer@3.5/dist/hanzi-writer.min.js"></script>
+<script src="data.js"></script>
+<script src="core.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
