@@ -72,23 +72,43 @@
     if (!queue.length) return toast('Hôm nay đã ôn xong bài này 👍');
     next();
   };
+  // ngân hàng đáp án nhiễu theo cấp
+  const POOL = {}; LESSONS.forEach(l => l.words.forEach(w => (POOL[l.level] = POOL[l.level] || []).push(w)));
+  const levelOf = w => w.lesson ? w.lesson.split('|')[0] : 'HSK' + (w.hsk || 1);
+  function options(w, field) {
+    const norm = x => String(x[field] || '').trim();
+    const pool = (POOL[levelOf(w)] || []).concat(...Object.values(POOL));
+    const out = [w], seen = new Set([norm(w), w.h]);
+    const shuffled = pool.slice().sort(() => Math.random() - 0.5);
+    for (const x of shuffled) { if (out.length >= 4) break; const k = norm(x); if (!k || seen.has(k) || seen.has(x.h)) continue; seen.add(k); seen.add(x.h); out.push(x); }
+    return out.sort(() => Math.random() - 0.5);
+  }
   function next() {
     cur = queue.shift();
     if (!cur) { $('#card').innerHTML = '<div class="done">Xong lượt ôn! 🎉</div>'; renderDeckInfo(); return; }
     const w = WORDS[cur];
-    let front = '';
-    if (mode === 'doc') front = `<div class="big">${esc(w.h)}</div>`;
-    else if (mode === 'nghe') { front = `<div class="hint">Nghe rồi viết chữ ra giấy</div><button class="btn" id="fPlay">🔊 Nghe</button>`; setTimeout(() => speak(w.h), 200); }
-    else front = `<div class="hint">Nói bằng tiếng Trung:</div><div class="mean">${esc(w.m)}</div>`;
-    $('#card').innerHTML = `<div class="left">Còn ${queue.length} thẻ</div>${front}<button class="btn pri" id="flip">Lật thẻ</button>`;
+    let front = '', field = 'm', big = false;
+    if (mode === 'doc') { front = `<div class="big">${esc(w.h)}</div><div class="hint">Chọn nghĩa đúng:</div>`; }
+    else if (mode === 'nghe') { front = `<div class="hint">Nghe rồi chọn chữ đúng</div><div style="text-align:center"><button class="btn" id="fPlay">🔊 Nghe lại</button></div>`; field = 'h'; big = true; setTimeout(() => speak(w.h), 200); }
+    else { front = `<div class="hint">Từ tiếng Trung nào có nghĩa:</div><div class="mean">${esc(w.m)}</div><div class="hint">Đọc to từ đó rồi chọn</div>`; field = 'h'; big = true; }
+    const opts = options(w, field);
+    $('#card').innerHTML = `<div class="left">Còn ${queue.length} thẻ</div>${front}<div class="opts">${opts.map((o, i) => `<button class="opt${big ? ' zh' : ''}" data-i="${i}">${esc(o[field])}</button>`).join('')}</div><div class="after"></div>`;
     if ($('#fPlay')) $('#fPlay').onclick = () => speak(w.h);
-    $('#flip').onclick = () => flip(w);
+    $('#card').querySelectorAll('.opt').forEach(b => b.onclick = () => {
+      const picked = opts[+b.dataset.i], right = picked.h === w.h;
+      $('#card').querySelectorAll('.opt').forEach((x, i) => { x.disabled = true; if (opts[i].h === w.h) x.classList.add('right'); });
+      if (!right) b.classList.add('wrong');
+      speak(w.h);
+      flip(w, right);
+    });
   }
-  function flip(w) {
-    $('#card').innerHTML = `<div class="left">Còn ${queue.length} thẻ</div>` + detailHTML(w) +
+  function flip(w, right) {
+    const box = $('#card').querySelector('.after');
+    box.innerHTML = `<div class="verdict ${right ? 'ok' : 'bad'}">${right ? '✔ Chính xác!' : '✘ Chưa đúng – xem lại từ này, nên bấm “Lại”.'}</div>` + detailHTML(w) +
       `<div class="grades"><button data-g="1" class="g1">Lại</button><button data-g="3" class="g3">Khó</button><button data-g="4" class="g4">Được</button><button data-g="5" class="g5">Dễ</button></div>`;
-    bindDetail(w, $('#card'));
-    $('#card').querySelectorAll('.grades button').forEach(b => b.onclick = () => grade(w.h, +b.dataset.g));
+    bindDetail(w, box);
+    if (!right) box.querySelector('.g1').classList.add('sug'); else box.querySelector('.g4').classList.add('sug');
+    box.querySelectorAll('.grades button').forEach(b => b.onclick = () => grade(w.h, +b.dataset.g));
   }
   function grade(h, q) {
     const S = srs(), s = S[h] || { ef: 2.5, iv: 0, n: 0 };

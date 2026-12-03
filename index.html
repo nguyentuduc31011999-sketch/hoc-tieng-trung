@@ -36,6 +36,14 @@
   .grades { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-top:12px; }
   .grades button { padding:12px 0; border:0; border-radius:8px; color:#fff; font-size:15px; }
   .g1{background:#c0392b}.g3{background:#e67e22}.g4{background:#27ae60}.g5{background:#2980b9}
+  .opts { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:10px 0; }
+  .opt { padding:14px 8px; font-size:16px; border:2px solid #ddd; border-radius:10px; background:#fff; color:var(--ink); cursor:pointer; min-height:56px; }
+  .opt.zh { font-size:28px; font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif; }
+  .opt.right { background:#27ae60; border-color:#27ae60; color:#fff; }
+  .opt.wrong { background:#c0392b; border-color:#c0392b; color:#fff; }
+  .opt:disabled { opacity:1; cursor:default; }
+  .verdict { text-align:center; font-weight:700; font-size:17px; margin:6px 0; }
+  .grades .sug { outline:3px solid #222; outline-offset:2px; }
   .done { text-align:center; font-size:22px; padding:30px; }
   .ph { font-weight:700; margin-top:14px; border-top:1px dashed #ddd; padding-top:10px; }
   canvas { width:100%; height:auto; background:#fcfcfc; border:1px solid #eee; border-radius:8px; display:none; margin-top:6px; }
@@ -55,7 +63,7 @@
 </style>
 </head>
 <body>
-<header>学汉语 · Học HSK <small style="font-weight:400;font-size:12px">bản thử</small></header>
+<header>学汉语 · Học HSK <small style="font-weight:400;font-size:12px">bản thử 2</small></header>
 <main>
   <section id="on">
     <div class="box">
