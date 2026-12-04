@@ -25,7 +25,7 @@
     messagingSenderId: "948031017436",
     appId: "1:948031017436:web:5b9d7e8deb5ac561817f19"
   };
-  const SYNC = ['srs', 'err', 'tests', 'cfg', 'daily', 'learnLesson', 'reviewLesson'];
+  const SYNC = ['srs', 'err', 'tests', 'cfg', 'daily', 'learnLesson', 'reviewLesson', 'pyDone'];
   let auth = null, db = null;
   try { if (window.firebase) { firebase.initializeApp(FB_CFG); auth = firebase.auth(); db = firebase.firestore(); } } catch (e) { console.error(e); }
   const meta = () => { try { return JSON.parse(localStorage.getItem(key('meta'))) || {}; } catch (e) { return {}; } };
@@ -43,6 +43,7 @@
   // gộp dữ liệu máy này (a) với dữ liệu trên mây (b)
   function merge(k, a, b, ta, tb) {
     if (k === 'srs' || k === 'err') { const o = Object.assign({}, a || {}); Object.entries(b || {}).forEach(([h, v]) => { if (ts(v) > ts(o[h])) o[h] = v; }); return o; }
+    if (k === 'pyDone') return Object.assign({}, b || {}, a || {});
     if (k === 'tests') { const m = new Map(); (a || []).concat(b || []).forEach(t => m.set(t.d, t)); return [...m.values()].sort((x, y) => x.d - y.d); }
     return (tb || 0) > (ta || 0) ? b : a;
   }
@@ -72,6 +73,7 @@
   LESSONS.forEach(l => l.words.forEach(w => { w.lesson = l.id; if (!WORDS[w.h]) WORDS[w.h] = w; }));
   const DICT = window.DICT.map(d => ({ h: d[0], p: d[1], hv: d[2], m: d[3], hsk: d[4], ex: d[5], exp: d[6], exm: d[7] }));
   DICT.forEach(d => { if (!WORDS[d.h]) WORDS[d.h] = d; });
+  (window.PY_ITEMS || []).concat(window.PY_PAIRS || []).forEach(it => it.w.forEach(([h, p, m]) => { if (!WORDS[h]) WORDS[h] = { h, p, m }; }));
   // bảng chữ -> pinyin (để nhận ra chữ đồng âm khi nhận dạng giọng nói)
   const CHARPY = {};
   Object.values(WORDS).forEach(w => {
@@ -118,7 +120,8 @@
     if (tab === 'hoc') learnInfo();
     if (tab === 'on') reviewInfo();
     if (tab === 'th') testInfo();
-    if (tab === 'cai') settingsInfo();
+    if (tab === 'cai') { settingsInfo(); if (window.PA) PA.settings(); }
+    if (tab === 'pa' && window.PA) PA.render();
   }
   document.querySelectorAll('.tab').forEach(b => b.onclick = () => show(b.dataset.t));
 
@@ -422,7 +425,7 @@
     const E = Object.values(load('err', {})).filter(e => !e.done).sort((a, b) => a.next - b.next);
     const box = $('#errList');
     if (!E.length) { box.innerHTML = '<div class="hint">Chưa có lỗi nào được ghi. Lỗi phát âm sẽ tự vào đây.</div>'; return; }
-    box.innerHTML = E.map((e, i) => `<div class="err ${e.next <= Date.now() ? 'due' : ''}" data-i="${i}"><b>${esc(e.h)}</b> <span>${e.type === 'thanh' ? 'Thanh điệu' : 'Phụ âm/vần'}</span> <small>${esc(e.detail)} · sai ${e.count} lần · ôn ${e.next <= Date.now() ? 'HÔM NAY' : new Date(e.next).toLocaleDateString('vi-VN')}</small></div>`).join('');
+    box.innerHTML = E.map((e, i) => `<div class="err ${e.next <= Date.now() ? 'due' : ''}" data-i="${i}"><b>${esc(e.h)}</b> <span>${e.type === 'thanh' ? 'Thanh điệu' : e.type === 'nghe' ? 'Nghe phân biệt' : 'Phụ âm/vần'}</span> <small>${esc(e.detail)} · sai ${e.count} lần · ôn ${e.next <= Date.now() ? 'HÔM NAY' : new Date(e.next).toLocaleDateString('vi-VN')}</small></div>`).join('');
     box.querySelectorAll('.err').forEach(d => d.onclick = () => openWord(E[+d.dataset.i].h));
   }
 
@@ -526,10 +529,11 @@
       localStorage.setItem('hsk_session', name); location.reload();
     };
   }
+  window.App = { speak, toast, esc, mountPractice, logError, passError, WORDS, load, save, show, getDb: () => db, getUser: () => fbUser };
   let started = false;
   function startApp() {
     if (started) return; started = true;
-    $('#gate').hidden = true; $('#hdrUser').textContent = '👤 ' + uname + ' ▾'; $('#hdrUser').onclick = () => show('cai');
+    $('#gate').hidden = true; $('#hdrUser').textContent = '👤 ' + uname + ' ⚙️'; $('#hdrUser').onclick = () => show('cai');
     fillLessons(learnSel, 'learnLesson'); fillLessons(reviewSel, 'reviewLesson');
     show('hoc');
   }
