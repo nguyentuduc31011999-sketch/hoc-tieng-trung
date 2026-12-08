@@ -21,7 +21,9 @@ input[type=search],input[type=email],input[type=password],input[type=number]{wid
 .tabs{display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap}
 .grid{display:grid;grid-template-columns:1fr 310px;gap:10px;align-items:start}
 .page{background:#fff;border-radius:10px;overflow:auto;text-align:center;min-height:300px;touch-action:pan-y pinch-zoom}
-.page img{width:100%;display:block}.page img.zoom{width:180%;max-width:none}
+.pw{position:relative;width:100%}.pw.zoom{width:180%}.pw img{width:100%;display:block}
+.spk{position:absolute;transform:translate(-50%,-50%);width:38px;height:38px;border-radius:50%;border:2px solid #fff;background:var(--red);color:#fff;font-size:18px;line-height:1;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.35);padding:0}
+.spk.play{background:var(--ok);animation:pu 1s infinite}@keyframes pu{50%{transform:translate(-50%,-50%) scale(1.15)}}
 .side{position:sticky;top:56px}
 .trk{display:flex;align-items:center;gap:6px;padding:7px 8px;border-radius:8px;cursor:pointer;border:1px solid #eee;margin-bottom:5px;background:#fff}
 .trk.here{border-color:var(--red);background:#fff4f4}.trk.play{background:var(--red);color:#fff}
@@ -41,8 +43,8 @@ progress{width:100%}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="hsk1.js"></script>
-<script src="map.js"></script>
+<script src="hsk1.js?v=4"></script>
+<script src="map.js?v=4"></script>
 <script>
 // ===== Tên bài (Giáo trình chuẩn HSK1) =====
 const TITLES=["","你好|Chào anh!","谢谢你|Cảm ơn anh!","你叫什么名字|Cô tên gì?","她是我的汉语老师|Cô ấy là cô giáo dạy tôi tiếng Trung Quốc","她女儿今年二十岁|Con gái của cô ấy năm nay 20 tuổi","我会说汉语|Tôi biết nói tiếng Trung Quốc","今天几号|Hôm nay là ngày mấy?","我想喝茶|Tôi muốn uống trà","你儿子在哪儿工作|Con trai anh làm việc ở đâu?","我能坐这儿吗|Tôi có thể ngồi ở đây được không?","现在几点|Bây giờ là mấy giờ?","明天天气怎么样|Ngày mai thời tiết thế nào?","他在学做中国菜呢|Anh ấy đang học nấu món ăn Trung Quốc","她买了不少衣服|Cô ấy đã mua nhiều quần áo","我是坐飞机来的|Tôi đáp máy bay đến đây"];
@@ -105,7 +107,8 @@ const L=n=>MAP.lessons[n]||{};
 function lessonPages(n){const p=L(n).p;if(p)return range(p[0],p[1]);const s=+pv('start'+n)||0;if(!s)return range(1,pageCount());const nx=+pv('start'+(n+1))||pageCount()+1;return range(s,nx-1)}
 const range=(a,b)=>{const r=[];for(let i=a;i<=b;i++)r.push(i);return r};
 const lessonTracks=n=>tracks().filter(t=>t.startsWith(String(n).padStart(2,'0')+'-'));
-function pageTracks(n,p){const t=L(n).t||{},r=Object.keys(t).filter(k=>[].concat(t[k]).includes(p));const pin=pv('pin:'+p);if(pin)pin.split(',').forEach(x=>x&&!r.includes(x)&&r.push(x));return r.sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}))}
+const tPos=(n,k)=>{const v=(L(n).t||{})[k];return Array.isArray(v)?v:[v]};
+function pageTracks(n,p){const t=L(n).t||{},r=Object.keys(t).filter(k=>tPos(n,k)[0]===p);const pin=pv('pin:'+p);if(pin)pin.split(',').forEach(x=>x&&!r.includes(x)&&r.push(x));return r.sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}))}
 function lessonPct(n){const ps=lessonPages(n),w=ps.length&&pageCount()&&(L(n).p||pv('start'+n));const tot=(w?ps.length:0)+1,d=(w?ps.filter(p=>pv('P'+p)).length:0)+(pv('V'+n)?1:0);return Math.round(d*100/tot)}
 
 // ===== Điều hướng =====
@@ -148,29 +151,30 @@ function showBook(){
   b.innerHTML=`<div class="grid"><div><div class="nav"><button class="btn" id="prev">◀</button><span>Trang ${cur.i+1}/${ps.length} <span class="hint">(PDF ${p})</span></span><button class="btn" id="next">▶</button>
     <button class="btn ${pv('P'+p)?'on':''}" id="pDone">${pv('P'+p)?'✓ Đã học trang':'☐ Đã học trang này'}</button></div>
     ${mapped?'':`<div class="box hint">Bài này chưa có mục lục trang. Lật tới trang đầu bài rồi bấm <button class="btn" id="setStart">Đặt làm trang đầu Bài ${n}</button></div>`}
-    <div class="page" id="pg"><img id="img" alt="trang ${p}"></div></div>
+    <div class="page" id="pg"><div class="pw" id="pw"><img id="img" alt="trang ${p}">${here.map(t=>{const q=tPos(n,t);return q[1]!=null?`<button class="spk ${t==playing?'play':''}" data-t="${t}" title="Nghe track ${t}" style="left:${q[1]*100}%;top:${q[2]*100}%">🔊</button>`:''}).join('')}</div></div></div>
   <div class="side box"><b>🎧 Nghe</b><audio id="au" controls preload="none"></audio>
     <div class="nav" style="justify-content:flex-start"><button class="btn" id="spd">Tốc độ 1×</button><button class="btn" id="rep">🔁 Lặp: tắt</button></div>
-    <div class="hint">Track của trang này:</div>${here.map(t=>trk(t,1,p)).join('')||'<div class="hint">— (trang không có audio)</div>'}
+    <div class="hint">Bấm 🔊 trên trang sách hoặc track dưới đây:</div>${here.map(t=>trk(t,1,p)).join('')||'<div class="hint">— (trang không có audio)</div>'}
     <details ${here.length?'':'open'}><summary class="hint">Tất cả track Bài ${n} (${all.length})</summary>${all.map(t=>trk(t,0,p)).join('')||'<div class="hint">Chưa nạp audio.</div>'}</details></div></div>`;
   media(pk(p)).then(bl=>{if(bl)$('#img').src=URL.createObjectURL(bl);else $('#pg').innerHTML='<div class=hint style=padding:40px>Chưa có ảnh trang này</div>';if(ps[cur.i+1])media(pk(ps[cur.i+1]))});
-  $('#img').onclick=e=>e.target.classList.toggle('zoom');
+  $('#img').onclick=()=>$('#pw').classList.toggle('zoom');
+  b.querySelectorAll('.spk').forEach(e=>e.onclick=()=>playT(e.dataset.t));
   $('#prev').onclick=()=>go(-1);$('#next').onclick=()=>go(1);
   $('#pDone').onclick=()=>{setP('P'+p,pv('P'+p)?0:1);if(pv('P'+p)&&cur.i<ps.length-1)go(1);else showBook()};
   if($('#setStart'))$('#setStart').onclick=()=>{setP('start'+n,p);toast('Đã đặt trang '+p+' là đầu Bài '+n);cur.i=0;showBook()};
   b.querySelectorAll('.trk').forEach(e=>e.onclick=ev=>{if(ev.target.classList.contains('pin'))return pinT(e.dataset.t,p);playT(e.dataset.t)});
-  const au=$('#au');au.playbackRate=rate;au.loop=loop;$('#spd').textContent='Tốc độ '+rate+'×';$('#rep').textContent='🔁 Lặp: '+(loop?'bật':'tắt');
+  const au=$('#au');au.playbackRate=rate;au.loop=loop;au.onended=()=>{playing=null;document.querySelectorAll('.spk.play,.trk.play').forEach(e=>e.classList.remove('play'))};$('#spd').textContent='Tốc độ '+rate+'×';$('#rep').textContent='🔁 Lặp: '+(loop?'bật':'tắt');
   $('#spd').onclick=()=>{rate=rate==1?0.75:rate==0.75?0.5:1;au.playbackRate=rate;$('#spd').textContent='Tốc độ '+rate+'×'};
   $('#rep').onclick=()=>{loop=!loop;au.loop=loop;$('#rep').textContent='🔁 Lặp: '+(loop?'bật':'tắt')};
-  let x0;const pg=$('#pg');pg.ontouchstart=e=>x0=e.touches[0].clientX;pg.ontouchend=e=>{const dx=e.changedTouches[0].clientX-x0;if(Math.abs(dx)>70&&!$('#img').classList.contains('zoom'))go(dx<0?1:-1)};
+  let x0;const pg=$('#pg');pg.ontouchstart=e=>x0=e.touches[0].clientX;pg.ontouchend=e=>{const dx=e.changedTouches[0].clientX-x0;if(Math.abs(dx)>70&&!$('#pw').classList.contains('zoom'))go(dx<0?1:-1)};
 }
 const trk=(t,h,p)=>`<div class="trk ${h?'here':''} ${t==playing?'play':''}" data-t="${t}">▶ <span>Track ${t}</span>${h?'':`<button class="pin" title="Ghim vào trang ${p}">📌</button>`}</div>`;
 function go(d){const ps=lessonPages(cur.n);const i=cur.i+d;if(i<0||i>=ps.length)return toast(d>0?'Hết bài – vào tab Từ mới hoặc bài sau':'Đầu bài');cur.i=i;stopAudio();showBook();window.scrollTo(0,0)}
 function pinT(t,p){const a=(pv('pin:'+p)||'').split(',').filter(Boolean);if(!a.includes(t))a.push(t);setP('pin:'+p,a.join(','));toast('Đã ghim track '+t+' vào trang này');showBook()}
 let playing=null,rate=1,loop=false,curURL;
 async function playT(t){toast('Đang tải '+t+'…');const bl=await media('a:'+t);if(!bl)return toast('Chưa nạp audio '+t);const au=$('#au');if(curURL)URL.revokeObjectURL(curURL);curURL=URL.createObjectURL(bl);au.src=curURL;au.playbackRate=rate;au.play();playing=t;
-  document.querySelectorAll('.trk').forEach(e=>e.classList.toggle('play',e.dataset.t==t))}
-function stopAudio(){const a=$('#au');if(a)a.pause();playing=null}
+  document.querySelectorAll('.trk,.spk').forEach(e=>e.classList.toggle('play',e.dataset.t==t))}
+function stopAudio(){const a=$('#au');if(a)a.pause();playing=null;document.querySelectorAll('.spk.play,.trk.play').forEach(e=>e.classList.remove('play'))}
 document.addEventListener('keydown',e=>{if(view!='les'||cur.tab!='sach'||e.target.tagName=='INPUT')return;if(e.key=='ArrowRight')go(1);if(e.key=='ArrowLeft')go(-1);if(e.key==' '){const a=$('#au');if(a&&a.src){e.preventDefault();a.paused?a.play():a.pause()}}});
 
 // ===== TỪ MỚI =====
