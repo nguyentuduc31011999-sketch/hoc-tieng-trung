@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Giáo trình HSK1</title>
+<meta name="claude:search" content="App học Giáo trình chuẩn HSK1 tiếng Trung: mục lục 15 bài, xem ảnh trang sách kèm audio bên cạnh, tích đã học từng trang, bảng từ mới có pinyin, Hán Việt, nghĩa tiếng Việt và tra từ. Ảnh sách và audio được nạp từ máy người dùng.">
+<style>
+:root{--red:#c62828;--bg:#f6f4f0;--mute:#777;--ok:#2e7d32}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,Segoe UI,Roboto,sans-serif;background:var(--bg);color:#222}
+header{position:sticky;top:0;z-index:9;background:var(--red);color:#fff;display:flex;align-items:center;gap:8px;padding:8px 12px}
+header b{flex:1;font-size:17px}header button{background:rgba(255,255,255,.2);color:#fff;border:0;border-radius:14px;padding:6px 10px;font-size:14px}
+main{max-width:1200px;margin:auto;padding:10px}
+.box{background:#fff;border-radius:10px;padding:12px;margin-bottom:10px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.btn{border:1px solid #ccc;background:#fff;border-radius:8px;padding:8px 12px;font-size:15px;cursor:pointer}
+.btn.pri{background:var(--red);color:#fff;border-color:var(--red)}.btn.on{background:var(--ok);color:#fff;border-color:var(--ok)}
+input[type=search],input[type=email],input[type=password],input[type=number]{width:100%;font-size:16px;padding:9px;border:1px solid #ccc;border-radius:8px}
+.hint{color:var(--mute);font-size:13px}.zh{font-size:20px}
+.les{display:flex;align-items:center;gap:10px;padding:10px;border-bottom:1px solid #eee;cursor:pointer}
+.les .n{width:34px;height:34px;border-radius:50%;background:#eee;display:grid;place-items:center;font-weight:700}
+.les.done .n{background:var(--ok);color:#fff}.les .t{flex:1}
+.bar{height:6px;background:#eee;border-radius:3px;overflow:hidden;margin-top:4px}.bar i{display:block;height:100%;background:var(--ok)}
+.tabs{display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap}
+.grid{display:grid;grid-template-columns:1fr 310px;gap:10px;align-items:start}
+.page{background:#fff;border-radius:10px;overflow:auto;text-align:center;min-height:300px;touch-action:pan-y pinch-zoom}
+.page img{width:100%;display:block}.page img.zoom{width:180%;max-width:none}
+.side{position:sticky;top:56px}
+.trk{display:flex;align-items:center;gap:6px;padding:7px 8px;border-radius:8px;cursor:pointer;border:1px solid #eee;margin-bottom:5px;background:#fff}
+.trk.here{border-color:var(--red);background:#fff4f4}.trk.play{background:var(--red);color:#fff}
+.trk span{flex:1}.pin{border:0;background:none;font-size:15px;cursor:pointer}
+audio{width:100%}
+table{width:100%;border-collapse:collapse;font-size:15px}td,th{border-bottom:1px solid #eee;padding:6px 4px;text-align:left;vertical-align:top}
+.hide-m td.m{color:transparent;background:#f0f0f0;cursor:pointer}
+.nav{display:flex;gap:6px;align-items:center;justify-content:center;margin:8px 0;flex-wrap:wrap}
+progress{width:100%}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#333;color:#fff;padding:8px 14px;border-radius:16px;display:none;z-index:20}
+@media(max-width:800px){.grid{grid-template-columns:1fr}.side{position:sticky;bottom:0;top:auto;max-height:42vh;overflow:auto;background:var(--bg);padding-top:4px}}
+</style></head><body>
+<header><b id="hdr">学汉语 · Giáo trình HSK1</b><button id="bToc">📚 Mục lục</button><button id="bSet">⚙</button></header>
+<main id="app"></main><div id="toast"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="hsk1.js"></script>
+<script src="map.js"></script>
+<script>
+// ===== Tên bài (Giáo trình chuẩn HSK1) =====
+const TITLES=["","你好|Xin chào","谢谢你|Cảm ơn bạn","你叫什么名字|Bạn tên là gì?","她是我的汉语老师|Cô ấy là giáo viên tiếng Hán của tôi","她女儿今年二十岁|Con gái cô ấy năm nay 20 tuổi","我会说汉语|Tôi biết nói tiếng Hán","今天几号|Hôm nay ngày mấy?","我想喝茶|Tôi muốn uống trà","你儿子在哪儿工作|Con trai bạn làm việc ở đâu?","我能坐这儿吗|Tôi ngồi đây được không?","现在几点|Bây giờ mấy giờ?","明天天气怎么样|Ngày mai thời tiết thế nào?","他在学做中国菜呢|Anh ấy đang học nấu món Trung Quốc","她买了不少衣服|Cô ấy đã mua khá nhiều quần áo","我是坐飞机来的|Tôi đến bằng máy bay"];
+const MAP=window.MAP||{lessons:{}};
+const $=s=>document.querySelector(s),app=$('#app');
+const toast=t=>{const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',2500)};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+// ===== IndexedDB: lưu ảnh trang (p:001) và audio (a:01-1) =====
+let _db;const idb=()=>_db||(_db=new Promise((ok,no)=>{const r=indexedDB.open('gt-hsk1',1);r.onupgradeneeded=()=>r.result.createObjectStore('f');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}));
+const tx=async(m,fn)=>{const d=await idb();return new Promise((ok,no)=>{const t=d.transaction('f',m),s=t.objectStore('f'),r=fn(s);t.oncomplete=()=>ok(r&&r.result);t.onerror=()=>no(t.error)})};
+const put=(k,v)=>tx('readwrite',s=>s.put(v,k)),get=k=>tx('readonly',s=>s.get(k)),keys=()=>tx('readonly',s=>s.getAllKeys());
+let KEYS=[];const refreshKeys=async()=>{KEYS=await keys();return KEYS};
+const pageCount=()=>Math.max(KEYS.filter(k=>k.startsWith('p:')).length,IDX?Object.keys(IDX.p).length:0);
+const tracks=()=>[...new Set([...KEYS.filter(k=>k.startsWith('a:')).map(k=>k.slice(2)),...(IDX?Object.keys(IDX.a):[])])].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
+const pk=n=>'p:'+String(n).padStart(3,'0');
+
+// ===== Tiến độ (lưu máy + đồng bộ Firebase) =====
+// prog[key]=[giá trị, thời điểm]; key: P12 (trang), V3 (từ vựng bài 3), L3 (xong bài 3), pin:12 (track ghim trang 12), last
+let prog={};try{prog=JSON.parse(localStorage.getItem('gt1')||'{}')}catch(e){}
+const pv=k=>prog[k]?prog[k][0]:null;
+function setP(k,v){prog[k]=[v,Date.now()];localStorage.setItem('gt1',JSON.stringify(prog));push()}
+let fbUser=null,db=null,auth=null,pushT;
+try{firebase.initializeApp({apiKey:"AIzaSyBi-yaPudgyZ9qexniXy8g6j4jL0D3nx3w",authDomain:"hoc-tieng-trung-aedc6.firebaseapp.com",projectId:"hoc-tieng-trung-aedc6",storageBucket:"hoc-tieng-trung-aedc6.firebasestorage.app",messagingSenderId:"948031017436",appId:"1:948031017436:web:5b9d7e8deb5ac561817f19"});auth=firebase.auth();db=firebase.firestore()}catch(e){}
+const ref=()=>db.collection('users').doc(fbUser.uid).collection('data').doc('gt1');
+function push(){if(!fbUser)return;clearTimeout(pushT);pushT=setTimeout(()=>ref().set({j:JSON.stringify(prog)}).catch(e=>toast('Lỗi đồng bộ: '+e.code)),1500)}
+function merge(o){let ch=0;for(const k in o)if(!prog[k]||o[k][1]>prog[k][1]){prog[k]=o[k];ch=1}if(ch){localStorage.setItem('gt1',JSON.stringify(prog));route()}}
+if(auth)auth.onAuthStateChanged(async u=>{fbUser=u;await loadIdx();if(u)ref().onSnapshot(d=>{if(d.exists)merge(JSON.parse(d.data().j||'{}'));push()});route()});
+
+// ===== KHO BẢO MẬT (Firestore, mục 'shared' – chỉ email được phép theo quy tắc Firebase) =====
+// hsk1_index = {p:{'001':1…}, a:{'01-1':số mảnh}} · hsk1_p_001 = ảnh trang · hsk1_a_01-1_0.. = audio chia mảnh
+const CL='shared',CH=700000,cid=k=>'hsk1_'+k.replace(':','_');let IDX=null,cloudErr='';
+async function loadIdx(){if(!fbUser||!db)return IDX=null;try{const d=await db.collection(CL).doc('hsk1_index').get();IDX=d.exists?d.data():{p:{},a:{}};cloudErr='';localStorage.setItem(okKey(),'1')}catch(e){IDX=null;cloudErr=e.code;if(e.code=='permission-denied'){localStorage.removeItem(okKey());await wipe()}}return IDX}
+const b64=b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result.split(',')[1]);f.readAsDataURL(b)});
+const unb64=(s,t)=>{const x=atob(s),u=new Uint8Array(x.length);for(let i=0;i<x.length;i++)u[i]=x.charCodeAt(i);return new Blob([u],{type:t})};
+const okKey=()=>fbUser?'gt_ok_'+fbUser.uid:'';
+const allowed=()=>fbUser&&(IDX||localStorage.getItem(okKey())=='1');
+async function wipe(){await refreshKeys();for(const k of KEYS)if(k[0]=='p'||k[0]=='a')await tx('readwrite',s=>s.delete(k));await refreshKeys()}
+async function media(k){ // chỉ khi tài khoản được phép; lấy từ máy, chưa có thì tải từ kho
+  if(!allowed())return null;
+  let b=await get(k);if(b)return b;if(!fbUser||!db)return null;
+  try{if(k[0]=='p'){const d=await db.collection(CL).doc(cid(k)).get();if(!d.exists)return null;b=unb64(d.data().d,'image/jpeg')}
+    else{if(!IDX)await loadIdx();const n=IDX&&IDX.a[k.slice(2)];if(!n)return null;
+      const ds=await Promise.all(range(0,n-1).map(i=>db.collection(CL).doc(cid(k)+'_'+i).get()));b=unb64(ds.map(d=>d.data().d).join(''),'audio/mpeg')}
+    await put(k,b);KEYS.push(k);return b}
+  catch(e){if(e.code=='permission-denied'){localStorage.removeItem(okKey());await wipe();toast('Tài khoản này không được phép xem tài liệu')}else toast('Lỗi tải: '+e.code);return null}}
+async function upload(){
+  if(!fbUser)return toast('Đăng nhập trước');await refreshKeys();await loadIdx();if(!IDX)return toast('Không đọc được kho: '+cloudErr);
+  const todo=KEYS.filter(k=>(k[0]=='p'&&!IDX.p[k.slice(2)])||(k[0]=='a'&&!IDX.a[k.slice(2)]));if(!todo.length)return toast('Kho đã đủ, không có gì mới');
+  try{for(let i=0;i<todo.length;i++){const k=todo[i],s=await b64(await get(k));
+    if(k[0]=='p'){if(s.length>950000){toast('Trang '+k+' quá lớn, bỏ qua');continue}await db.collection(CL).doc(cid(k)).set({d:s});IDX.p[k.slice(2)]=1}
+    else{const n=Math.ceil(s.length/CH);for(let j=0;j<n;j++)await db.collection(CL).doc(cid(k)+'_'+j).set({d:s.slice(j*CH,(j+1)*CH)});IDX.a[k.slice(2)]=n}
+    if(i%10==9||i==todo.length-1)await db.collection(CL).doc('hsk1_index').set(IDX);
+    st(`Đang đưa lên kho ${i+1}/${todo.length}…`,i+1,todo.length)}
+  await db.collection(CL).doc('hsk1_index').set(IDX);toast('Đã đưa lên kho bảo mật');showSet()}
+  catch(e){toast(e.code=='permission-denied'?'Tài khoản không có quyền ghi kho – xem quy tắc Firebase':'Lỗi: '+e.message)}}
+
+// ===== Lấy thông tin bài =====
+const L=n=>MAP.lessons[n]||{};
+function lessonPages(n){const p=L(n).p;if(p)return range(p[0],p[1]);const s=+pv('start'+n)||0;if(!s)return range(1,pageCount());const nx=+pv('start'+(n+1))||pageCount()+1;return range(s,nx-1)}
+const range=(a,b)=>{const r=[];for(let i=a;i<=b;i++)r.push(i);return r};
+const lessonTracks=n=>tracks().filter(t=>t.startsWith(String(n).padStart(2,'0')+'-'));
+function pageTracks(n,p){const t=L(n).t||{},r=Object.keys(t).filter(k=>[].concat(t[k]).includes(p));const pin=pv('pin:'+p);if(pin)pin.split(',').forEach(x=>x&&!r.includes(x)&&r.push(x));return r.sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}))}
+function lessonPct(n){const ps=lessonPages(n),w=ps.length&&pageCount()&&(L(n).p||pv('start'+n));const tot=(w?ps.length:0)+1,d=(w?ps.filter(p=>pv('P'+p)).length:0)+(pv('V'+n)?1:0);return Math.round(d*100/tot)}
+
+// ===== Điều hướng =====
+let view='toc',cur={n:1,i:0,tab:'sach'};
+function route(){({toc:showToc,les:showLesson,set:showSet})[view]()}
+$('#bToc').onclick=()=>{view='toc';route()};$('#bSet').onclick=()=>{view='set';route()};
+
+// ===== MỤC LỤC =====
+function showToc(){
+  stopAudio();
+  const last=pv('last');
+  app.innerHTML=`<div class="box"><input type="search" id="q" placeholder="Tra từ: chữ Hán, pinyin không dấu, Hán Việt hoặc nghĩa…"><div id="qr"></div></div>
+  ${!fbUser?`<div class="box">🔒 Sách và audio chỉ dành cho tài khoản được phép. <button class="btn pri" onclick="view='set';route()">Đăng nhập</button></div>`:!pageCount()?`<div class="box">⚠ Kho chưa có sách/audio${cloudErr?' ('+cloudErr+')':''}. Trên PC vào ⚙ để nạp.</div>`:''}
+  ${last?`<div class="box"><button class="btn pri" id="cont">▶ Học tiếp: Bài ${last.split('|')[0]} – trang ${last.split('|')[1]}</button></div>`:''}
+  <div class="box" style="padding:0">${HSK1.map(l=>{const [zh,vi]=TITLES[l.n].split('|'),pc=lessonPct(l.n);
+    return `<div class="les ${pv('L'+l.n)?'done':''}" data-n="${l.n}"><div class="n">${l.n}</div><div class="t"><span class="zh">${zh}</span><br><span class="hint">${vi} · ${l.w.length} từ mới</span><div class="bar"><i style="width:${pc}%"></i></div></div><div class="hint">${pv('L'+l.n)?'✅':pc+'%'}</div></div>`}).join('')}</div>`;
+  app.querySelectorAll('.les').forEach(e=>e.onclick=()=>openLesson(+e.dataset.n));
+  if(last)$('#cont').onclick=()=>{const [n,p]=last.split('|').map(Number);openLesson(n,p)};
+  $('#q').oninput=e=>search(e.target.value);
+}
+const fold=s=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/đ/g,'d').toLowerCase().replace(/\s+/g,'');
+function search(q){const f=fold(q),r=[];if(f)HSK1.forEach(l=>l.w.forEach(w=>{if(w[0].includes(q)||fold(w[1]).includes(f)||fold(w[2]).includes(f)||fold(w[3]).includes(f))r.push([l.n,w])}));
+  $('#qr').innerHTML=r.slice(0,30).map(([n,w])=>`<div class="les" onclick="openLesson(${n},null,'tu')"><div class="t"><span class="zh">${w[0]}</span> ${w[1]} <b>${esc(w[2])}</b> – ${esc(w[3])}</div><span class="hint">Bài ${n}</span></div>`).join('')||(f?'<div class="hint">Không thấy trong từ mới HSK1.</div>':'')}
+
+// ===== BÀI HỌC =====
+function openLesson(n,page,tab){cur={n,tab:tab||'sach',i:0};const ps=lessonPages(n);if(page)cur.i=Math.max(0,ps.indexOf(page));view='les';route();window.scrollTo(0,0)}
+function showLesson(){
+  const n=cur.n,[zh,vi]=TITLES[n].split('|');$('#hdr').textContent='Bài '+n+' · '+zh;
+  app.innerHTML=`<div class="tabs"><button class="btn ${cur.tab=='sach'?'pri':''}" data-t="sach">📖 Sách + nghe</button><button class="btn ${cur.tab=='tu'?'pri':''}" data-t="tu">🈶 Từ mới (${HSK1[n-1].w.length})</button>
+  <span style="flex:1"></span><button class="btn ${pv('L'+n)?'on':''}" id="lDone">${pv('L'+n)?'✅ Đã xong bài':'☐ Đánh dấu xong bài'}</button></div><div id="body"></div>`;
+  app.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{cur.tab=b.dataset.t;showLesson()});
+  $('#lDone').onclick=()=>{setP('L'+n,pv('L'+n)?0:1);showLesson()};
+  cur.tab=='sach'?showBook():showWords();
+}
+function showBook(){
+  const n=cur.n,ps=lessonPages(n),p=ps[cur.i],b=$('#body');
+  if(!pageCount()){b.innerHTML=`<div class="box">${fbUser?'Kho chưa có ảnh sách.':'Đăng nhập để xem sách và nghe audio.'} <button class="btn pri" onclick="view='set';route()">⚙ Mở</button></div>`;return}
+  setP('last',n+'|'+p);
+  const here=pageTracks(n,p),all=lessonTracks(n),mapped=L(n).p||pv('start'+n);
+  b.innerHTML=`<div class="grid"><div><div class="nav"><button class="btn" id="prev">◀</button><span>Trang ${cur.i+1}/${ps.length} <span class="hint">(PDF ${p})</span></span><button class="btn" id="next">▶</button>
+    <button class="btn ${pv('P'+p)?'on':''}" id="pDone">${pv('P'+p)?'✓ Đã học trang':'☐ Đã học trang này'}</button></div>
+    ${mapped?'':`<div class="box hint">Bài này chưa có mục lục trang. Lật tới trang đầu bài rồi bấm <button class="btn" id="setStart">Đặt làm trang đầu Bài ${n}</button></div>`}
+    <div class="page" id="pg"><img id="img" alt="trang ${p}"></div></div>
+  <div class="side box"><b>🎧 Nghe</b><audio id="au" controls preload="none"></audio>
+    <div class="nav" style="justify-content:flex-start"><button class="btn" id="spd">Tốc độ 1×</button><button class="btn" id="rep">🔁 Lặp: tắt</button></div>
+    <div class="hint">Track của trang này:</div>${here.map(t=>trk(t,1,p)).join('')||'<div class="hint">— (trang không có audio)</div>'}
+    <details ${here.length?'':'open'}><summary class="hint">Tất cả track Bài ${n} (${all.length})</summary>${all.map(t=>trk(t,0,p)).join('')||'<div class="hint">Chưa nạp audio.</div>'}</details></div></div>`;
+  media(pk(p)).then(bl=>{if(bl)$('#img').src=URL.createObjectURL(bl);else $('#pg').innerHTML='<div class=hint style=padding:40px>Chưa có ảnh trang này</div>';if(ps[cur.i+1])media(pk(ps[cur.i+1]))});
+  $('#img').onclick=e=>e.target.classList.toggle('zoom');
+  $('#prev').onclick=()=>go(-1);$('#next').onclick=()=>go(1);
+  $('#pDone').onclick=()=>{setP('P'+p,pv('P'+p)?0:1);if(pv('P'+p)&&cur.i<ps.length-1)go(1);else showBook()};
+  if($('#setStart'))$('#setStart').onclick=()=>{setP('start'+n,p);toast('Đã đặt trang '+p+' là đầu Bài '+n);cur.i=0;showBook()};
+  b.querySelectorAll('.trk').forEach(e=>e.onclick=ev=>{if(ev.target.classList.contains('pin'))return pinT(e.dataset.t,p);playT(e.dataset.t)});
+  const au=$('#au');au.playbackRate=rate;au.loop=loop;$('#spd').textContent='Tốc độ '+rate+'×';$('#rep').textContent='🔁 Lặp: '+(loop?'bật':'tắt');
+  $('#spd').onclick=()=>{rate=rate==1?0.75:rate==0.75?0.5:1;au.playbackRate=rate;$('#spd').textContent='Tốc độ '+rate+'×'};
+  $('#rep').onclick=()=>{loop=!loop;au.loop=loop;$('#rep').textContent='🔁 Lặp: '+(loop?'bật':'tắt')};
+  let x0;const pg=$('#pg');pg.ontouchstart=e=>x0=e.touches[0].clientX;pg.ontouchend=e=>{const dx=e.changedTouches[0].clientX-x0;if(Math.abs(dx)>70&&!$('#img').classList.contains('zoom'))go(dx<0?1:-1)};
+}
+const trk=(t,h,p)=>`<div class="trk ${h?'here':''} ${t==playing?'play':''}" data-t="${t}">▶ <span>Track ${t}</span>${h?'':`<button class="pin" title="Ghim vào trang ${p}">📌</button>`}</div>`;
+function go(d){const ps=lessonPages(cur.n);const i=cur.i+d;if(i<0||i>=ps.length)return toast(d>0?'Hết bài – vào tab Từ mới hoặc bài sau':'Đầu bài');cur.i=i;stopAudio();showBook();window.scrollTo(0,0)}
+function pinT(t,p){const a=(pv('pin:'+p)||'').split(',').filter(Boolean);if(!a.includes(t))a.push(t);setP('pin:'+p,a.join(','));toast('Đã ghim track '+t+' vào trang này');showBook()}
+let playing=null,rate=1,loop=false,curURL;
+async function playT(t){toast('Đang tải '+t+'…');const bl=await media('a:'+t);if(!bl)return toast('Chưa nạp audio '+t);const au=$('#au');if(curURL)URL.revokeObjectURL(curURL);curURL=URL.createObjectURL(bl);au.src=curURL;au.playbackRate=rate;au.play();playing=t;
+  document.querySelectorAll('.trk').forEach(e=>e.classList.toggle('play',e.dataset.t==t))}
+function stopAudio(){const a=$('#au');if(a)a.pause();playing=null}
+document.addEventListener('keydown',e=>{if(view!='les'||cur.tab!='sach'||e.target.tagName=='INPUT')return;if(e.key=='ArrowRight')go(1);if(e.key=='ArrowLeft')go(-1);if(e.key==' '){const a=$('#au');if(a&&a.src){e.preventDefault();a.paused?a.play():a.pause()}}});
+
+// ===== TỪ MỚI =====
+function say(t){if(!('speechSynthesis'in window))return toast('Máy không có giọng đọc');speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='zh-CN';u.rate=.8;speechSynthesis.speak(u)}
+function showWords(){
+  const n=cur.n,l=HSK1[n-1],b=$('#body');
+  b.innerHTML=`<div class="box"><div class="nav" style="justify-content:flex-start"><input type="search" id="wq" placeholder="Tra trong bài…" style="flex:1;min-width:160px">
+   <button class="btn" id="hideM">🙈 Che nghĩa</button><button class="btn ${pv('V'+n)?'on':''}" id="vDone">${pv('V'+n)?'✓ Đã thuộc từ':'☐ Đã thuộc từ bài này'}</button></div>
+   <div class="hint">Bấm chữ Hán để nghe · khi che nghĩa, bấm ô nghĩa để hiện. Tập viết: ${esc(l.write)}</div>
+   <table id="wt"><tr><th>Chữ</th><th>Pinyin</th><th>Hán Việt</th><th>Nghĩa</th><th>Ví dụ</th></tr>
+   ${l.w.map(w=>`<tr data-s="${esc(fold(w.slice(0,4).join(' '))+w[0])}"><td class="zh" style="cursor:pointer" onclick="say('${w[0]}')">${w[0]} 🔊</td><td>${w[1]}</td><td>${esc(w[2])}</td><td class="m" onclick="this.style.color='#222';this.style.background='none'">${esc(w[3])}</td>
+   <td>${w[4]?`<span style="cursor:pointer" onclick="say('${esc(w[4])}')">${w[4]} 🔊</span><br><span class="hint">${esc(w[5])}<br>${esc(w[6])}</span>`:''}</td></tr>`).join('')}</table></div>`;
+  $('#hideM').onclick=()=>{$('#wt').classList.toggle('hide-m');$('#wt').querySelectorAll('td.m').forEach(e=>e.removeAttribute('style'))};
+  $('#vDone').onclick=()=>{setP('V'+n,pv('V'+n)?0:1);showWords()};
+  $('#wq').oninput=e=>{const f=fold(e.target.value);b.querySelectorAll('tr[data-s]').forEach(r=>r.hidden=f&&!r.dataset.s.includes(f)&&!r.dataset.s.includes(e.target.value))};
+}
+
+// ===== NẠP DỮ LIỆU =====
+async function showSet(){
+  stopAudio();$('#hdr').textContent='Nạp dữ liệu & tài khoản';await refreshKeys();
+  app.innerHTML=`<div class="box"><b>Trên máy này đã lưu:</b> ${pageCount()} trang sách · ${tracks().length} track audio
+   <div class="hint">Ảnh sách/audio lưu trong trình duyệt để học offline; bản trên mạng nằm trong kho Firebase có khóa, không có trên GitHub.</div></div>
+  <div class="box"><b>Nạp tài liệu – làm 1 lần trên PC:</b>
+   <p>① Chọn file <i>Sách giáo trình HSK 1 chuẩn….pdf</i> (456 MB). App tự chuyển thành ảnh nén, mất vài phút, cứ để tab mở.<br>
+   <label class="btn pri">Chọn PDF sách<input type="file" id="fPdf" accept="application/pdf" hidden></label></p>
+   <p>② Chọn <b>tất cả</b> file mp3 trong thư mục <i>MP3 GIAO TRINH CHUAN HSK1 -GT</i> (Ctrl+A).<br>
+   <label class="btn pri">Chọn audio<input type="file" id="fAu" accept="audio/*,.mp3" multiple hidden></label></p>
+   <p>③ Đưa lên kho bảo mật (chỉ email được phép mới xem/nghe được; không lên GitHub): <button class="btn pri" id="up">☁ Đưa lên kho</button></p>
+   <progress id="pr" value="0" max="1" hidden></progress><div class="hint" id="st"></div></div>
+  <div class="box"><b>Kho bảo mật:</b> ${IDX?Object.keys(IDX.p).length+' trang · '+Object.keys(IDX.a).length+' track':'chưa đọc được'+(cloudErr?' ('+cloudErr+')':' – cần đăng nhập')}
+   <div class="hint">Điện thoại chỉ cần đăng nhập là học được; trang/audio đã mở sẽ lưu lại máy để học offline.</div>
+   <p><button class="btn" id="dlAll">⬇ Tải cả sách + audio về máy này (học offline)</button></p></div>
+  <div class="box"><b>Tài khoản</b> (dùng chung với app Học HSK; tiến độ học đồng bộ giữa các máy):
+   <div id="acc"></div></div>`;
+  $('#fPdf').onchange=e=>e.target.files[0]&&importPdf(e.target.files[0]);
+  $('#fAu').onchange=e=>importAudio([...e.target.files]);
+  $('#up').onclick=upload;
+  $('#dlAll').onclick=async()=>{if(!IDX)return toast('Cần đăng nhập');const ks=[...Object.keys(IDX.p).map(x=>'p:'+x),...Object.keys(IDX.a).map(x=>'a:'+x)].filter(k=>!KEYS.includes(k));for(let i=0;i<ks.length;i++){await media(ks[i]);st(`Đang tải ${i+1}/${ks.length}`,i+1,ks.length)}toast('Đã tải xong');showSet()};
+  const acc=$('#acc');
+  if(!auth)acc.innerHTML='<span class="hint">Không tải được Firebase.</span>';
+  else if(fbUser)acc.innerHTML=`<p>Đang đăng nhập: <b>${esc(fbUser.email||fbUser.displayName)}</b> <button class="btn" id="out">Đăng xuất</button></p>`;
+  else acc.innerHTML=`<p><button class="btn pri" id="gg">Đăng nhập Google</button></p><input type="email" id="em" placeholder="Email (cùng tài khoản app Học HSK)"><input type="password" id="pw" placeholder="Mật khẩu" style="margin-top:6px"><p><button class="btn" id="el">Đăng nhập email</button></p>`;
+  if($('#out'))$('#out').onclick=async()=>{localStorage.removeItem(okKey());await wipe();auth.signOut();toast('Đã đăng xuất và xoá sách/audio khỏi máy này')};
+  if($('#gg'))$('#gg').onclick=()=>auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(e=>toast(e.code));
+  if($('#el'))$('#el').onclick=()=>auth.signInWithEmailAndPassword($('#em').value,$('#pw').value).catch(e=>toast(e.code));
+}
+const st=(t,v,m)=>{$('#st').textContent=t;const p=$('#pr');p.hidden=v==null;if(v!=null){p.value=v;p.max=m}};
+async function importPdf(f){
+  if(!window.pdfjsLib)return toast('Không tải được thư viện PDF – kiểm tra mạng');
+  navigator.storage&&navigator.storage.persist&&navigator.storage.persist();
+  pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  st('Đang mở PDF… (file lớn, chờ chút)',0,1);
+  const pdf=await pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise,N=pdf.numPages;await refreshKeys();
+  const cv=document.createElement('canvas'),cx=cv.getContext('2d');
+  for(let i=1;i<=N;i++){
+    if(KEYS.includes(pk(i))){continue}  // trang đã có thì bỏ qua → chạy lại được nếu bị ngắt
+    const pg=await pdf.getPage(i),v0=pg.getViewport({scale:1}),v=pg.getViewport({scale:1100/v0.width});
+    cv.width=v.width;cv.height=v.height;cx.fillStyle='#fff';cx.fillRect(0,0,cv.width,cv.height);
+    await pg.render({canvasContext:cx,viewport:v}).promise;
+    await put(pk(i),await new Promise(r=>cv.toBlob(r,'image/jpeg',.7)));pg.cleanup();
+    st(`Đang chuyển trang ${i}/${N}…`,i,N);
+  }
+  await refreshKeys();st(`Xong ${N} trang.`);showSet();
+}
+async function importAudio(fs){let c=0;for(const f of fs){const m=f.name.match(/^(\d\d-\d+)\.mp3$/i);if(m){await put('a:'+m[1],f.slice(0,f.size,'audio/mpeg'));c++}}toast('Đã nạp '+c+' track');showSet()}
+refreshKeys().then(route);
+</script></body></html>
