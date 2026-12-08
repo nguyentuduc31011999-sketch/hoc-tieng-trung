@@ -45,7 +45,7 @@ progress{width:100%}
 <script src="map.js"></script>
 <script>
 // ===== Tên bài (Giáo trình chuẩn HSK1) =====
-const TITLES=["","你好|Xin chào","谢谢你|Cảm ơn bạn","你叫什么名字|Bạn tên là gì?","她是我的汉语老师|Cô ấy là giáo viên tiếng Hán của tôi","她女儿今年二十岁|Con gái cô ấy năm nay 20 tuổi","我会说汉语|Tôi biết nói tiếng Hán","今天几号|Hôm nay ngày mấy?","我想喝茶|Tôi muốn uống trà","你儿子在哪儿工作|Con trai bạn làm việc ở đâu?","我能坐这儿吗|Tôi ngồi đây được không?","现在几点|Bây giờ mấy giờ?","明天天气怎么样|Ngày mai thời tiết thế nào?","他在学做中国菜呢|Anh ấy đang học nấu món Trung Quốc","她买了不少衣服|Cô ấy đã mua khá nhiều quần áo","我是坐飞机来的|Tôi đến bằng máy bay"];
+const TITLES=["","你好|Chào anh!","谢谢你|Cảm ơn anh!","你叫什么名字|Cô tên gì?","她是我的汉语老师|Cô ấy là cô giáo dạy tôi tiếng Trung Quốc","她女儿今年二十岁|Con gái của cô ấy năm nay 20 tuổi","我会说汉语|Tôi biết nói tiếng Trung Quốc","今天几号|Hôm nay là ngày mấy?","我想喝茶|Tôi muốn uống trà","你儿子在哪儿工作|Con trai anh làm việc ở đâu?","我能坐这儿吗|Tôi có thể ngồi ở đây được không?","现在几点|Bây giờ là mấy giờ?","明天天气怎么样|Ngày mai thời tiết thế nào?","他在学做中国菜呢|Anh ấy đang học nấu món ăn Trung Quốc","她买了不少衣服|Cô ấy đã mua nhiều quần áo","我是坐飞机来的|Tôi đáp máy bay đến đây"];
 const MAP=window.MAP||{lessons:{}};
 const $=s=>document.querySelector(s),app=$('#app');
 const toast=t=>{const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',2500)};
