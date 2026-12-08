@@ -37,6 +37,7 @@ progress{width:100%}
 <header><b id="hdr">学汉语 · Giáo trình HSK1</b><button id="bToc">📚 Mục lục</button><button id="bSet">⚙</button></header>
 <main id="app"></main><div id="toast"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
@@ -201,12 +202,13 @@ async function showSet(){
    <progress id="pr" value="0" max="1" hidden></progress><div class="hint" id="st"></div></div>
   <div class="box"><b>Kho bảo mật:</b> ${IDX?Object.keys(IDX.p).length+' trang · '+Object.keys(IDX.a).length+' track':'chưa đọc được'+(cloudErr?' ('+cloudErr+')':' – cần đăng nhập')}
    <div class="hint">Điện thoại chỉ cần đăng nhập là học được; trang/audio đã mở sẽ lưu lại máy để học offline.</div>
+   <p><button class="btn" id="thumbs">📤 Xuất ảnh trang thu nhỏ cho Claude (để gắn audio)</button></p>
    <p><button class="btn" id="dlAll">⬇ Tải cả sách + audio về máy này (học offline)</button></p></div>
   <div class="box"><b>Tài khoản</b> (dùng chung với app Học HSK; tiến độ học đồng bộ giữa các máy):
    <div id="acc"></div></div>`;
   $('#fPdf').onchange=e=>e.target.files[0]&&importPdf(e.target.files[0]);
   $('#fAu').onchange=e=>importAudio([...e.target.files]);
-  $('#up').onclick=upload;
+  $('#up').onclick=upload;$('#thumbs').onclick=exportThumbs;
   $('#dlAll').onclick=async()=>{if(!IDX)return toast('Cần đăng nhập');const ks=[...Object.keys(IDX.p).map(x=>'p:'+x),...Object.keys(IDX.a).map(x=>'a:'+x)].filter(k=>!KEYS.includes(k));for(let i=0;i<ks.length;i++){await media(ks[i]);st(`Đang tải ${i+1}/${ks.length}`,i+1,ks.length)}toast('Đã tải xong');showSet()};
   const acc=$('#acc');
   if(!auth)acc.innerHTML='<span class="hint">Không tải được Firebase.</span>';
@@ -235,5 +237,15 @@ async function importPdf(f){
   await refreshKeys();st(`Xong ${N} trang.`);showSet();
 }
 async function importAudio(fs){let c=0;for(const f of fs){const m=f.name.match(/^(\d\d-\d+)\.mp3$/i);if(m){await put('a:'+m[1],f.slice(0,f.size,'audio/mpeg'));c++}}toast('Đã nạp '+c+' track');showSet()}
+// Ảnh thu nhỏ (rộng 700px) của mọi trang → 1 file zip, chỉ để Claude xem và gắn track vào trang
+async function exportThumbs(){
+  if(!window.JSZip)return toast('Không tải được thư viện zip');const N=pageCount();if(!N)return toast('Chưa có trang nào');
+  const z=new JSZip(),cv=document.createElement('canvas'),cx=cv.getContext('2d');
+  for(let p=1;p<=N;p++){const b=await media(pk(p));if(!b)continue;const im=await createImageBitmap(b);
+    cv.width=700;cv.height=Math.round(700*im.height/im.width);cx.drawImage(im,0,0,cv.width,cv.height);
+    z.file(String(p).padStart(3,'0')+'.jpg',await new Promise(r=>cv.toBlob(r,'image/jpeg',.6)));st(`Đang tạo ảnh ${p}/${N}`,p,N)}
+  const out=await z.generateAsync({type:'blob'}),a=document.createElement('a');a.href=URL.createObjectURL(out);a.download='HSK1_trang_thu_nho.zip';a.click();
+  st('Đã xuất '+(out.size/1048576).toFixed(1)+' MB – lưu vào thư mục D:\\Tự học\\4. Tiếng trung\\HSK1 rồi báo Claude');
+}
 refreshKeys().then(route);
 </script></body></html>
